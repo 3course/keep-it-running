@@ -417,7 +417,17 @@ export const CONFIG = {
     { id: 'exhaustExtinguisher', name: 'Extinguisher by the exhaust', cost: 400, desc: 'One hanging right by the duct: fire walks 40% shorter', effect: 0.6 }, // fire walk multiplier
     // mid
     { id: 'faultSensor',  name: 'Fault sensor',              cost: 1500, desc: 'Pauses the cut the moment a fault starts: the sheet waits for you', effect: 1 },
+    // flagship: the arm does the whole loading chore (CONFIG.robotArm)
+    { id: 'robotArm',     name: 'Robot loading arm',         cost: 3200, desc: 'Picks the next sheet off the pallet, loads it, puts on all four clamps and starts the cut by itself. You still carry the boards off', effect: 1 },
   ],
+
+  // The robot arm (upgrade 'robotArm'): when the router's idle, the bed's clear and there's work and ply, it takes the next
+  // sheet itself: no walking, no fumbling, no clamp left off, no beer. It's steady, not quick (a little slower than a sharp
+  // player loading and clamping), takes the queue in order, and waits for you if there's a sheet in your hands, anything on
+  // the bed or a fault or fire on.
+  robotArm: {
+    loadMinutes: 3,                  // pick, place, four clamps, start (a player's load + four clamps is jobs.loadMinutes + 1)
+  },
 
   week: { days: 5 },
 
