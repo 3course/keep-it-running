@@ -21,6 +21,7 @@ const LINES = {
   notepad: { touch: 'Your notepad is on the left — tap a line to go there', keyboard: 'Tab for your notepad — Enter on a line to go there', pad: '{notepad} for your notepad — {confirm} on a line to go there' },
   fault: { touch: 'Something’s broken. Follow the 🔧 — fix it where it is', keyboard: 'Something’s broken. Follow the 🔧 — fix it where it is', pad: 'Something’s broken. Follow the 🔧 — fix it where it is' },
   gesture: { touch: 'Do it with your thumb: copy the grey dot', keyboard: 'E to press, hold E to hold, hold E and steer with the arrows to drag', pad: 'Hold {confirm} to hold, {confirm} to tap, hold {confirm} and steer the left stick to drag' },
+  neighbours: { touch: 'You can walk to the joinery, the fab shop or the sign place — the router keeps cutting while you’re gone', keyboard: 'You can walk to the joinery, the fab shop or the sign place — the router keeps cutting while you’re gone', pad: 'You can walk to the joinery, the fab shop or the sign place — the router keeps cutting while you’re gone' },
   skip: { touch: 'Tap to skip', keyboard: 'E to skip', pad: '{confirm} to skip' },
   signNow: { touch: 'Tap to sign', keyboard: 'Sign it (E)', pad: 'Sign it ({confirm})' },
   canTap: { touch: 'tap one', keyboard: 'walk up and press E', pad: 'walk up and press {confirm}' },

@@ -4,7 +4,7 @@
 import { getJson, KEYS, removeItem, setItem } from '../storage.js';
 import { say, type PromptKey } from '../input/prompts.js';
 
-const HINT_IDS = ['drag', 'interact', 'notepad', 'fault', 'gesture'] as const;
+const HINT_IDS = ['drag', 'interact', 'notepad', 'fault', 'gesture', 'neighbours'] as const;
 export type HintId = (typeof HINT_IDS)[number];
 
 // (the words are the input's: touch, keyboard or pad — src/input/prompts.ts)

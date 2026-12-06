@@ -13,6 +13,7 @@ import { Hud } from '../ui/hud.js';
 import { track } from '../analytics.js';
 import { actionsFor, inspectorActions, inspectorStatus, statusFor, uiHooks, uteActions, visitorActions, visitorStatus, type Action } from '../world/interactables.js';
 import { CallCard } from '../ui/callCard.js';
+import { NeighbourCard } from '../ui/neighbourCard.js';
 import { faultTarget } from '../world/fixes.js';
 import { COLS, MACHINE_SPOT, OBJECTS, ROLLER_TILES, ROWS, START_TILE, T, ZONES, objectById, solidCells, zoneAt, type ObjectId } from '../world/layout.js';
 import { findPath, smooth, type P } from '../world/pathfind.js';
@@ -143,6 +144,8 @@ export class World3D {
   /** The pad's focus ring over the DOM (cards, menus, prompts); public for tests. */
   padNav!: PadNav;
   /** What's rumbled already (a fire's id, a fault, the ute clip), so each rumbles once. */
+  /** The wall extinguisher's lent to a neighbour (last frame). */
+  private extLent = false;
   private rumbled: { fire: number; fault: object | null; ute: boolean } = { fire: -1, fault: null, ute: false };
   private ptr: { id: number; x0: number; y0: number; t0: number; stickable: boolean; active: boolean } | null = null;
   private stickVec = { x: 0, y: 0 };
@@ -185,6 +188,7 @@ export class World3D {
   /** The yes/no card for an order call you've picked up (public for tests). */
   /** An order call you've picked up, filling in on the notepad as they describe it. */
   callCard!: CallCard;
+  neighbourCard!: NeighbourCard;
   private gestureAt: string | null = null;
   private ring = new RingSound();
   private flashRing!: THREE.Group;
@@ -322,6 +326,8 @@ export class World3D {
     tapAway(this.hud.mateBubble, () => { this.mateBubbleAway = this.hud.mateBubble.textContent; });
     this.gesture = new GesturePad(this.hud.labels.parentElement!);
     this.callCard = new CallCard(this.hud.labels.parentElement!);
+    this.neighbourCard = new NeighbourCard(this.hud.labels.parentElement!);
+    uiHooks.neighbourCard = () => this.neighbourCard.sync(this.g, i => { this.g.neighbourPick(i); this.save(); });
     // answered: the call is a job card (who, the sketch, the details as they tell you, due bottom-right), then Accept /
     // Decline inside it. The job card stays quiet when those sheets land (the call already showed them).
     uiHooks.orderCard = (d, offer, take, decline) => {
@@ -849,6 +855,16 @@ export class World3D {
       this.save();
     }
     this.gratitude.update(people(this.w), this.g.dayIndex, this.planNow);
+    // the wall extinguisher next door: off its bracket while Sal has it, back on it when he returns it
+    const lent = this.g.lentExtinguisherTo !== null;
+    if (lent !== this.extLent) {
+      this.extLent = lent;
+      if (lent) w.hooks.wall = false;
+      else if (!w.hooks.wall && !w.extAt?.wall && !(w.carrying === 'extinguisher' && w.extinguisherFrom === 'wall')) w.hooks.wall = true;
+      this.save();
+    }
+    // a neighbour on the phone or over the fence: their card (drawn only when what it says changes)
+    this.neighbourCard.sync(this.g, i => { this.g.neighbourPick(i); this.save(); });
     this.updateVisuals(dt);
     // a gesture card closes if you walk off from what it's for, or the day stops
     if (this.gesture.active && (this.paused || this.g.phase !== 'day'
@@ -1287,7 +1303,7 @@ export class World3D {
     if (open && !this.layoutChip) {
       const b = this.layoutChip = document.createElement('button');
       b.className = 'layoutchip'; b.textContent = 'Move anything round?';
-      Object.assign(b.style, { position: 'absolute', right: 'calc(10px + max(env(safe-area-inset-right, 0px), var(--tvx, 0px)))', top: 'calc(118px + max(env(safe-area-inset-top, 0px), var(--tvy, 0px)))', zIndex: '6',
+      Object.assign(b.style, { position: 'absolute', right: 'calc(10px + max(env(safe-area-inset-right, 0px), var(--tvx, 0px)))', top: 'calc(118px + max(env(safe-area-inset-top, 0px), var(--tvy, 0px)))', zIndex: '5', // (under the prompts)
         font: "calc(max(14px, var(--fmin, 0px)) * var(--s, 1)) 'Courier New', monospace", padding: '6px 10px', background: '#fff1c9', color: '#14110f', border: '2px solid #14110f', borderRadius: '12px', pointerEvents: 'auto' });
       b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); this.enterLayout(); });
       this.hud.labels.parentElement!.appendChild(b);
