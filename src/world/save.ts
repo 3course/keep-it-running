@@ -18,6 +18,7 @@ import { newLease, type LeaseState } from './lease.js';
 import { ENDINGS } from './leaseEnding.js';
 import { FORTUNE_KINDS } from './leaseWeeks.js';
 import { WORLD } from './worldConfig.js';
+import { cleanStories } from '../people/stories.js';
 
 const SAVE_VERSION = 2; // 2: positions in metres (Three.js world)
 
@@ -273,6 +274,8 @@ function worldFromJson(raw: unknown, g: Game): WorldState {
   if (!BEDS.includes(out.bed)) out.bed = 'empty';
   if (out.carrying !== null && !CARRIES.includes(out.carrying)) out.carrying = null;
   tidyExtinguishers(out, g);
+  // the side stories (src/people/stories.ts) aren't in a fresh world, so repair() took them as they came: check them
+  if (isObject(out.people) && out.people.stories !== undefined) out.people.stories = cleanStories(out.people.stories);
   out.finishedStack = clamp(Math.floor(out.finishedStack), 0, 1000);
   // the lease: a fresh world has none (newWorld doesn't set it), so repair() above took it as-is — check it
   // against a template lease, or a tampered rentDue/startDayIndex (NaN, a string) silently stops rent ever falling due

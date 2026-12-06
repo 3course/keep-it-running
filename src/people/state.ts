@@ -3,6 +3,7 @@
 // the walls, the keepsakes you cut after hours, and the cans the morning after.
 import type { Design } from '../designs/types.js';
 import type { BigIdeaId, FriendId, TopicId } from './dialogue/types.js';
+import type { StoriesState } from './stories.js';
 
 export type GiftKind = 'beer' | 'slice' | 'card' | 'drawing' | 'plant' | 'coffees' | 'cake';
 
@@ -61,6 +62,8 @@ export interface PeopleState {
   oddObject?: 'crateOnBed' | 'extinguisherInFridge' | null;
   /** The Lease's wobble wants her answer: she's in this day, whatever her days are. */
   jessExtraDay?: number;
+  /** The side stories (src/people/stories.ts): chapters played, what you chose, the cat's name, idle taps. */
+  stories?: StoriesState;
 }
 
 export function newPeople(): PeopleState {

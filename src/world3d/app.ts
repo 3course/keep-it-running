@@ -49,6 +49,7 @@ import { Gratitude } from './gratitude.js';
 import { BAG_SPOT } from '../world/cans.js';
 import { LayoutEditor } from './layoutEditor.js';
 import { DennisView } from './dennisView.js';
+import { StoryView } from './storyView.js';
 import { Cafe } from './cafe.js';
 import { dayHeading, dealWeek, fillRun, fireWobble, leaseDay, leaseLength, leaseOver, newLease, outcome, owedAfter, projectedCash, rentClockText, recordDay, rememberLease, runFacts } from '../world/lease.js';
 import { LEASE_LINES } from '../people/lines/lease.js';
@@ -246,6 +247,7 @@ export class World3D {
   cafe!: Cafe;
   /** Dennis the accountant, in the shed (public for tests). */
   dennisView!: DennisView;
+  storyView!: StoryView;
   /** Layout mode (public for tests). */
   layoutEditor!: LayoutEditor;
   /** The day the "move anything round?" offer last went up. */
@@ -831,6 +833,7 @@ export class World3D {
     this.mateVisit.update(dt, this.paused || this.knockoff.inScene || this.layoutEditor.active);
     this.layoutEditor.update();
     this.dennisView.update(this.paused || this.knockoff.inScene ? 0 : dt);
+    this.storyView.update(this.paused || this.knockoff.inScene ? 0 : dt);
     this.offerLayout();
     if (this.introPending && this.cafe && !this.title) {
       this.introPending = false;
@@ -1347,6 +1350,9 @@ export class World3D {
     this.dennisView = new DennisView({ scene: this.scene, g: this.g, w: this.w, parent: this.hud.labels.parentElement!, project: v => this.project(v), save: () => this.save() });
     uiHooks.dennis = () => this.dennisView.pitch();
     uiHooks.ledger = () => this.dennisView.showLedger();
+    this.storyView?.dispose();
+    this.storyView = new StoryView({ scene: this.scene, g: this.g, w: this.w, parent: this.hud.labels.parentElement!, project: v => this.project(v), save: () => this.save() });
+    uiHooks.story = id => this.storyView.play(id);
     this.mateVisit?.dispose();
     this.mateVisit = new MateVisit({
       g: this.g, w: this.w, parent: this.hud.labels.parentElement!, walker: this.visitor, save: () => this.save(),
