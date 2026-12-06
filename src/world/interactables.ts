@@ -14,6 +14,8 @@ import { absMinute, HOOKS, hookThere, offcutsBagAt, onHook, type WorldState } fr
 import { WORLD } from './worldConfig.js';
 import { canOnBed } from './cans.js';
 import { PEOPLE } from '../people/config.js';
+import { beatAt, FIDGETS, stories, withCat } from '../people/stories.js';
+import { people } from '../people/state.js';
 
 export interface Action {
   label: string;
@@ -64,6 +66,8 @@ export const uiHooks = {
   mateBeer: (_id: number) => {},
   mateAfterTwo: (_id: number) => {},
   mateGive: (_id: number): boolean => false,
+  /** A side-story chapter (src/people/stories.ts), told as bubbles at the object (src/world3d/storyView.ts). */
+  story: (_beatId: string) => {},
 };
 
 /** The fault, where it is: work out what it is and pick a fix there; then each step where that step happens. */
@@ -90,7 +94,31 @@ const canSwap = (g: Game) => g.phase === 'day' && g.canAct && !g.replacing && !g
 /** A swap is only worth offering once the part's actually worn. */
 const worn = (g: Game, k: ConsumableKey) => g.wear[k] < WORLD.offerSwapBelow;
 
+/** Quiet enough for a side story or a fidget: nothing on fire, broken or ringing, no one at your elbow. */
+function calmEnough(g: Game): boolean {
+  return g.phase === 'day' && g.canAct && !g.fault && !g.fire && !g.machineDown && !g.powerTripped && !g.inspectorWaiting && !g.inspectorTouring
+    && !g.distractions.some(d => d.kind === 'friend' || (d.kind === 'phone' && d.onLine));
+}
+
+/** What's on offer at an object: the work, then (if it's calm) this object's side-story chapter, then (if there's nothing else) a fiddle. */
 export function actionsFor(id: ObjectId, g: Game, w: WorldState): Action[] {
+  const a = baseActions(id, g, w);
+  if (g.phase !== 'day' || !calmEnough(g)) return a;
+  const p = people(w), s = stories(p);
+  const beat = beatAt(s, id, g.dayIndex, g.minute);
+  if (beat) return [...a, { label: withCat(s, beat.label), auto: false, highlight: true, done: withCat(s, beat.label), run: () => { uiHooks.story(beat.id); } }];
+  const f = FIDGETS[id];
+  if (!f || a.length || w.carrying !== null || (id === 'fridge' && g.fridgeOpen)) return a;
+  const now = absMinute(g);
+  if (s.fidgetAt[id] !== undefined && now - s.fidgetAt[id] < PEOPLE.stories.fidgetCooldownMinutes) return a;
+  return [{ label: f.label, auto: false, done: f.label, run: () => {
+    const n = (s.fidgets[id] = (s.fidgets[id] ?? 0) + 1);
+    s.fidgetAt[id] = now;
+    return n === f.easter.at ? f.easter.line : f.lines[(n - 1) % f.lines.length];
+  } }];
+}
+
+function baseActions(id: ObjectId, g: Game, w: WorldState): Action[] {
   if (g.phase !== 'day') return [];
   const empty = w.carrying === null;
   const c = CONFIG.consumables;

@@ -1,6 +1,8 @@
 // People: the part-timer, the customers' thank-yous, the cans the morning after. Presentation and story numbers —
 // the economy's own numbers stay in src/config.ts.
 export const PEOPLE = {
+  /** Side stories (src/people/stories.ts): one chapter a day, in these hours; and how often an idle object can be fiddled with. */
+  stories: { fromHour: 9, toHour: 16, trustCap: 8, fidgetCooldownMinutes: 45 },
   partTimer: {
     name: 'Jess',
     shirt: 0xd9643a,
