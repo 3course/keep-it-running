@@ -12,7 +12,7 @@ const C = env.config;
 
 const breakDown = (game, id, type = 'formwork') => game.eval(async (g, w, s, a) => {
   const { FAULTS } = await import(new URL('src/data/faults.ts', document.baseURI).href);
-  w.tour = null;
+  w.tour = null; document.querySelectorAll('#kir-hud .lettercard').forEach(e => e.remove());
   const job = g.jobs.find(j => j.type === a.type) ?? g.jobs[0];
   job.type = a.type; job.status = 'cutting'; job.progress = 5;
   g.current = job; w.bed = 'running'; w.bedJobId = job.id;
