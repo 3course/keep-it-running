@@ -176,6 +176,7 @@ function baseActions(id: ObjectId, g: Game, w: WorldState): Action[] {
         return [{ label: 'Stack the ply', key: 'ply-stack', done: 'Bundle on the pallet', run: () => { if (g.unloadBundle(truck.id, true)) w.carrying = null; else return "Couldn't stack it"; } }];
       }
       if (!empty || w.bed !== 'empty' || g.machineDown || !g.queued.length) return [];
+      if (g.upgrades.has('robotArm')) return []; // the arm takes its own sheets
       const next = g.nextUp();
       if (next) return [{ label: `Grab sheet (${next.material})`, twoHands: true, done: `Grabbed a sheet of ${next.material}`, run: () => { if (g.takeSheet()) w.carrying = 'sheet'; else return 'None left'; } }];
       // the work's there but the ply isn't
@@ -355,6 +356,7 @@ export function statusFor(id: ObjectId, g: Game, w: WorldState): string | null {
       if (g.machine === 'paused') return 'Paused for a swap.';
       if (g.current && g.machine === 'cutting') return `${g.current.name}\n${g.current.material} · ${g.current.progress}/${g.current.cutMinutes} min`;
       if (canOnBed(w.people) && w.bed === 'empty') return "There's an empty on the bed from last night.";
+      if (g.upgrades.has('robotArm') && g.machine === 'idle' && w.bed === 'empty' && !g.bedFull && g.nextUp()) return 'The arm has it.';
       if (w.bed === 'clamped') return 'Clamped. Ready to start.';
       if (w.bed === 'placed') return `Sheet on the bed. Clamps ${w.clamps ?? 0}/${CONFIG.chore.clamp.clamps}.`;
       if (g.bedFull) return "Bed's full of finished boards. Carry them off.";

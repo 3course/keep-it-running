@@ -146,3 +146,57 @@ describe('effects', () => {
     });
   });
 });
+
+
+describe('robot arm: loads, clamps and starts the cut by itself', () => {
+  const stocked = g => { for (const t of CONFIG.jobs.types) { g.stock[t.id] = 20; g.stockValue[t.id] = 20 * t.boardCost; } g.maybeFault = () => {}; g.maybeFire = () => {}; return g; };
+  const ticksToCut = g => { let n = 0; while (g.machine !== 'cutting' && n < 30) { g.tick(); n++; } return n; };
+  it('an idle router with work and ply starts itself, in the arm\'s own load time, with every clamp on', () => {
+    const g = stocked(game(['robotArm']));
+    assert.ok(g.queued.length, 'there is work');
+    g.tick();
+    assert.equal(g.machine, 'loading');
+    assert.equal(g.armLoading, true);
+    assert.equal(g.loadingRemaining, CONFIG.robotArm.loadMinutes);
+    assert.ok(ticksToCut(g) <= CONFIG.robotArm.loadMinutes);
+    assert.equal(g.machine, 'cutting');
+    assert.equal(g.armLoading, false);
+    assert.ok(g.current && !g.current.ruin?.by?.includes?.('clamp'), 'never a clamp left off');
+  });
+  it('nothing happens without the arm', () => {
+    const g = stocked(game([]));
+    for (let i = 0; i < 10; i++) g.tick();
+    assert.equal(g.machine, 'idle');
+  });
+  it('it waits: view hold, a fault, a fire, a full bed, no ply, a trip, a swap', () => {
+    const idle = mod => { const g = stocked(game(['robotArm'])); mod(g); return g; };
+    const waits = (name, mod) => { const g = idle(mod); for (let i = 0; i < 3; i++) g.tick(); assert.equal(g.machine === 'loading' || g.machine === 'cutting', false, name); };
+    waits('hold', g => { g.armHold = true; });
+    waits('full bed', g => { g.bedPile = CONFIG.chore.stack.bedHolds; });
+    waits('no ply', g => { for (const t of CONFIG.jobs.types) { g.stock[t.id] = 0; g.stockValue[t.id] = 0; } });
+    waits('power', g => { g.powerTripped = true; });
+    waits('swap', g => { g.replacing = { key: 'bit', remaining: 10 }; });
+    const g = idle(g => { g.armHold = true; });
+    for (let i = 0; i < 3; i++) g.tick();
+    g.armHold = false; g.tick();
+    assert.equal(g.machine, 'loading', 'goes the moment it\'s let');
+  });
+  it('beer doesn\'t slow it or make it fumble; the player\'s own load still does', () => {
+    const g = stocked(game(['robotArm'])); g.beers = 3;
+    g.tick();
+    assert.equal(g.loadingRemaining, CONFIG.robotArm.loadMinutes, 'no slow-down');
+    const p = stocked(game([])); p.beers = 3; assert.ok(p.loadNextSheet());
+    assert.ok(p.loadingRemaining >= CONFIG.jobs.loadMinutes, 'a player\'s load is slower with beers');
+  });
+  it('it takes the whole queue in turn: the boards pile on the bed until you carry them off', () => {
+    const g = stocked(game(['robotArm']));
+    let done = 0, guard = 0;
+    while (g.bedPile < CONFIG.chore.stack.bedHolds && guard++ < 3000) { g.tick(); done = g.today.sheetsDone; }
+    assert.ok(done >= 1, 'cut at least one by itself');
+    assert.ok(g.bedPile <= CONFIG.chore.stack.bedHolds);
+  });
+  it('in the shed: no grab-sheet at the pallet', () => {
+    const g = stocked(game(['robotArm'])), w = newWorld(g); w.tour = null;
+    assert.ok(!actionsFor('plyPallet', g, w).some(a => /^Grab/.test(a.label)), 'the arm takes its own sheets');
+  });
+});

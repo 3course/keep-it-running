@@ -46,10 +46,11 @@ import { MateVisit } from './mateVisit.js';
 import { Figure } from './figures.js';
 import { friendLook, NAMED } from './looks.js';
 import { Gratitude } from './gratitude.js';
-import { BAG_SPOT } from '../world/cans.js';
+import { BAG_SPOT, canOnBed } from '../world/cans.js';
 import { LayoutEditor } from './layoutEditor.js';
 import { DennisView } from './dennisView.js';
 import { StoryView } from './storyView.js';
+import { RobotArmView } from './robotArm.js';
 import { Cafe } from './cafe.js';
 import { dayHeading, dealWeek, fillRun, fireWobble, leaseDay, leaseLength, leaseOver, newLease, outcome, owedAfter, projectedCash, rentClockText, recordDay, rememberLease, runFacts } from '../world/lease.js';
 import { LEASE_LINES } from '../people/lines/lease.js';
@@ -248,6 +249,7 @@ export class World3D {
   /** Dennis the accountant, in the shed (public for tests). */
   dennisView!: DennisView;
   storyView!: StoryView;
+  robotArm!: RobotArmView;
   /** Layout mode (public for tests). */
   layoutEditor!: LayoutEditor;
   /** The day the "move anything round?" offer last went up. */
@@ -834,6 +836,7 @@ export class World3D {
     this.layoutEditor.update();
     this.dennisView.update(this.paused || this.knockoff.inScene ? 0 : dt);
     this.storyView.update(this.paused || this.knockoff.inScene ? 0 : dt);
+    this.robotArm.update(this.paused || this.knockoff.inScene ? 0 : dt);
     this.offerLayout();
     if (this.introPending && this.cafe && !this.title) {
       this.introPending = false;
@@ -1350,6 +1353,8 @@ export class World3D {
     this.dennisView = new DennisView({ scene: this.scene, g: this.g, w: this.w, parent: this.hud.labels.parentElement!, project: v => this.project(v), save: () => this.save() });
     uiHooks.dennis = () => this.dennisView.pitch();
     uiHooks.ledger = () => this.dennisView.showLedger();
+    this.robotArm?.dispose();
+    this.robotArm = new RobotArmView(this.scene, this.g);
     this.storyView?.dispose();
     this.storyView = new StoryView({ scene: this.scene, g: this.g, w: this.w, parent: this.hud.labels.parentElement!, project: v => this.project(v), save: () => this.save() });
     uiHooks.story = id => this.storyView.play(id);
@@ -1396,6 +1401,13 @@ export class World3D {
   /** Keep the physical shed in step with what the economy just did. */
   private syncWorld() {
     const g = this.g, w = this.w;
+    // the robot arm (CONFIG.robotArm): it waits while you've a sheet in your hands or anything's on the bed, and when
+    // it's let go of the sheet and clamped it, the job is on the bed like any other
+    g.armHold = w.bed !== 'empty' || w.carrying === 'sheet' || canOnBed(w.people);
+    if (g.current?.status === 'cutting' && w.bed === 'empty' && !g.armLoading && g.machine !== 'loading') {
+      w.bed = 'running'; w.bedJobId = g.current.id; w.clamps = CONFIG.chore.clamp.clamps;
+      if (w.tour && !w.tour.cutStarted) { w.tour.cutStarted = true; this.save(); }
+    }
     if (w.bed === 'running') {
       const job = g.jobs.find(j => j.id === w.bedJobId);
       if (!job) w.bed = 'scrap';

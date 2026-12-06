@@ -146,6 +146,10 @@ export class Game {
   idleWhy = '';
   /** The first-day walk-round's still on (set by the view each frame): no fire starts. The sim never sets it. */
   fireHold = false;
+  /** The robot arm (CONFIG.robotArm) is loading the sheet now: no beer fumble, no slow-down. */
+  armLoading = false;
+  /** The view holds the arm off (a sheet in your hands, something on the bed): it waits. */
+  armHold = false;
   lessonFireDone = false;      // the scripted spot fire (CONFIG.fire.lesson) has happened
   /** The wall extinguisher's off its hook (set by the view each frame; the sim's fire walk counts on its own). */
   extinguisherAway = false;
@@ -645,10 +649,11 @@ export class Game {
     // machine
     if (this.machine === 'loading') {
       this.loadingRemaining -= 1;
-      if (this.loadingRemaining <= 0 && this.fumbled('loading the sheet')) {
+      if (this.loadingRemaining <= 0 && !this.armLoading && this.fumbled('loading the sheet')) {
         this.loadingRemaining = Math.ceil(CONFIG.jobs.loadMinutes * this.stepDurationMult());
       } else if (this.loadingRemaining <= 0) {
         this.machine = 'cutting';
+        this.armLoading = false;
         this.say(`Cutting: ${this.current!.name}`);
         this.maybeFault(true);
       }
@@ -668,6 +673,8 @@ export class Game {
       }
       this.maybeLessonFire();
       this.maybeFire();
+    } else if (this.machine === 'idle' && this.armReady) {
+      this.loadNextSheet(CONFIG.chore.clamp.clamps, true); // the robot arm (CONFIG.robotArm)
     }
 
     // fault timers
@@ -1225,7 +1232,7 @@ export class Game {
   // ---------- player actions ----------
 
   /** `clamps`: how many of the four clamps went on (CONFIG.chore.clamp); the sim's scripts and the view say. */
-  loadNextSheet(clamps: number = CONFIG.chore.clamp.clamps): boolean {
+  loadNextSheet(clamps: number = CONFIG.chore.clamp.clamps, byArm = false): boolean {
     if (this.phase !== 'day' || !this.canAct || this.machine !== 'idle' || this.fault) return false;
     if (this.bedFull) return false; // no room on the bed for a sheet
     if (!CONFIG.chores && this.palletFull) return false; // nowhere to put it when it's done
@@ -1239,15 +1246,26 @@ export class Game {
     next.status = 'cutting';
     this.current = next;
     this.machine = 'loading';
-    let load: number = this.laid(CONFIG.jobs.loadMinutes, this.layout.loadMinutes);
+    this.armLoading = byArm;
+    let load: number = byArm ? CONFIG.robotArm.loadMinutes : this.laid(CONFIG.jobs.loadMinutes, this.layout.loadMinutes);
     if (CONFIG.chores) {
       const ch = CONFIG.chore;
-      load += clamps * ch.clamp.minutesPerClamp + (this.offcutPile > 0 ? ch.offcuts.pileSlowMinutes : 0);
-      this.rollRuin(next, clamps);
+      if (!byArm) load += clamps * ch.clamp.minutesPerClamp + (this.offcutPile > 0 ? ch.offcuts.pileSlowMinutes : 0);
+      this.rollRuin(next, byArm ? ch.clamp.clamps : clamps); // the arm never leaves a clamp off
     }
-    this.loadingRemaining = Math.ceil(load * this.stepDurationMult());
-    this.say(`Loading ${next.material}...`);
+    this.loadingRemaining = Math.ceil(load * (byArm ? 1 : this.stepDurationMult()));
+    this.say(byArm ? `The arm's loading ${next.material}...` : `Loading ${next.material}...`);
     return true;
+  }
+
+  /** Is this the job the arm clamped, still on the bed? (The view keeps its clamps drawn.) */
+  clampJobActive(id: number | null): boolean { return id !== null && this.current?.id === id && (this.machine === 'cutting' || this.machine === 'paused'); }
+
+  /** Is there a job for the robot arm to start? (Owned, idle router, clear bed, nothing in the way, work and ply.) */
+  get armReady(): boolean {
+    return this.upgrades.has('robotArm') && this.phase === 'day' && this.canAct && this.machine === 'idle' && !this.armHold
+      && !this.fault && !this.fire && !this.machineDown && !this.powerTripped && !this.fireHold && !this.bedFull
+      && !this.replacing && (CONFIG.chores || !this.palletFull) && !!this.nextUp();
   }
 
   // ---------- chores (CONFIG.chore) ----------
