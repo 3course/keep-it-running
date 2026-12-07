@@ -128,6 +128,13 @@ describe('fidgets', () => {
     g.minute += 60; w.carrying = 'sheet';
     assert.ok(!actionsFor('machine', g, w).some(x => x.label === 'Pat the router'));
   });
+  it('the ply pallet fidget is "Check the grain", and nothing is offered while a cut is running', () => {
+    assert.equal(S.FIDGETS.plyPallet.label, 'Check the grain');
+    const g = new Game(5, 4), w = newWorld(g); w.tour = null; g.minute = 11 * 60;
+    assert.equal(actionsFor('bitRack', g, w).length, 1);
+    g.machine = 'cutting';
+    assert.deepEqual(actionsFor('bitRack', g, w), []);
+  });
   it('the fridge only before it opens', () => {
     const g = new Game(5, 4), w = newWorld(g); w.tour = null; g.minute = 11 * 60;
     assert.deepEqual(actionsFor('fridge', g, w).map(x => x.label), ['Peek in the fridge']);
