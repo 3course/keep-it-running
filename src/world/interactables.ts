@@ -112,7 +112,7 @@ export function actionsFor(id: ObjectId, g: Game, w: WorldState): Action[] {
   const beat = beatAt(s, id, g.dayIndex, g.minute);
   if (beat) return [...a, { label: withCat(s, beat.label), auto: false, highlight: true, done: withCat(s, beat.label), run: () => { uiHooks.story(beat.id); } }];
   const f = FIDGETS[id];
-  if (!f || a.length || w.carrying !== null || (id === 'fridge' && g.fridgeOpen)) return a;
+  if (!f || a.length || w.carrying !== null || g.machine === 'cutting' || (id === 'fridge' && g.fridgeOpen)) return a;
   const now = absMinute(g);
   if (s.fidgetAt[id] !== undefined && now - s.fidgetAt[id] < PEOPLE.stories.fidgetCooldownMinutes) return a;
   return [{ label: f.label, auto: false, done: f.label, run: () => {
