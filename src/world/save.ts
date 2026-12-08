@@ -191,6 +191,20 @@ function playsOn(text: string): boolean {
   } catch { return false; }
 }
 
+/** A sheet put down on the floor has to still be Game's one in hand, and lie on floor you can reach; otherwise it's on the bed. */
+function tidySheet(w: WorldState, g: Game) {
+  const at = w.sheetAt;
+  if (at === undefined || at === null) return;
+  let reach: (x: number, y: number) => boolean;
+  try { reach = reachableFor(fullPlan(w.layout)); } catch { reach = reachableFor(DEFAULT_PLAN); }
+  const C = WORLD.cell;
+  const ok = isObject(at) && typeof at.x === 'number' && typeof at.z === 'number' && Number.isFinite(at.x) && Number.isFinite(at.z)
+    && reach(Math.floor(at.x / C), Math.floor(at.z / C));
+  if (ok && g.inHand !== null && w.carrying !== 'sheet' && w.bed === 'empty') { w.sheetAt = { x: at.x, z: at.z }; return; }
+  w.sheetAt = null;
+  if (g.inHand !== null && w.carrying === null && w.bed === 'empty') w.bed = 'placed'; // a bad spot: it's on the bed
+}
+
 /**
  * Each extinguisher in the shed ends up in exactly one place: on its bracket, in your hands, or down on floor you can
  * get to. A put-down spot that isn't (junk, in a wall or a machine, a walled-off room) goes back on its bracket.
@@ -274,6 +288,7 @@ function worldFromJson(raw: unknown, g: Game): WorldState {
   if (!BEDS.includes(out.bed)) out.bed = 'empty';
   if (out.carrying !== null && !CARRIES.includes(out.carrying)) out.carrying = null;
   tidyExtinguishers(out, g);
+  tidySheet(out, g);
   // the side stories (src/people/stories.ts) aren't in a fresh world, so repair() took them as they came: check them
   if (isObject(out.people) && out.people.stories !== undefined) out.people.stories = cleanStories(out.people.stories);
   out.finishedStack = clamp(Math.floor(out.finishedStack), 0, 1000);

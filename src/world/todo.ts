@@ -105,6 +105,7 @@ export function todoItems(g: Game, w: WorldState): TodoItem[] {
   if (g.offcutPile > 0) add(true, 'offcut-pile', `Offcuts all over the floor (${g.offcutPile} load${g.offcutPile > 1 ? 's' : ''} to the skip)`, 'offcutBin');
   if (g.compressorDue) add(true, 'drain', 'The compressor hiss has dropped: drain it', 'compressor');
   if (w.bed === 'clamped' && g.machine === 'idle') add(true, 'start', 'Start the cut', 'machine');
+  if (w.sheetAt && w.carrying === null) add(false, 'floor-sheet', 'Pick the sheet back up (it\'s on the floor)');
   switch (w.carrying) {
     case 'sheet': add(true, 'carry-sheet', 'Load the sheet', 'machine'); break;
     case 'cut': add(true, 'carry-cut', 'Stack the cut sheet', 'finishedPallet'); break;

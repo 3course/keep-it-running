@@ -174,6 +174,7 @@ const CSS = `
 #kir-hud .canchip { position: absolute; right: calc(10px + ${SAR}); bottom: calc(${F(26)} + ${SAB}); pointer-events: auto; font: 600 ${F(18)} 'Courier New', monospace; color: #efe6d8; min-height: ${F(48)};
   background: rgba(20,17,15,.75); border: 2px solid #c0281e; border-radius: 24px; padding: 8px 14px; touch-action: none; }
 #kir-hud .canchip::before { content: '🍺 '; }
+#kir-hud .canchip[data-kind="sheet"]::before { content: '🪵 '; }
 #kir-hud .pausebtn, #kir-hud .mute, #kir-hud .fs { position: absolute; right: calc(10px + ${SAR}); top: calc(${F(76)} + ${SAT}); width: ${F(48)}; height: ${F(48)}; pointer-events: auto; cursor: pointer; border: 0; border-radius: 8px;
   background: rgba(20,17,15,.6); color: #efe6d8; font-size: ${F(22)}; line-height: 1; padding: 0; }
 #kir-hud .pausebtn { font-weight: 700; letter-spacing: -2px; }
@@ -514,7 +515,8 @@ export class Hud {
     render();
     this.ply.style.display = 'flex';
   }
-  setCanChip(text: string | null) {
+  setCanChip(text: string | null, kind = 'can') {
+    if (this.canChip.dataset.kind !== kind) this.canChip.dataset.kind = kind;
     if (!text) { if (this.canChip.style.display !== 'none') this.canChip.style.display = 'none'; return; }
     if (this.canChip.textContent !== text) this.canChip.textContent = text;
     if (this.canChip.style.display !== 'block') this.canChip.style.display = 'block';
