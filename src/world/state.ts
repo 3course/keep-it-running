@@ -48,6 +48,8 @@ export interface WorldState {
   newsSeen?: number;             // today's Game log entries already scanned for stock news
   shrugs?: number;               // bumped when you reach for a sheet that isn't there (the view shrugs)
   canSpots?: Record<number, { x: number; z: number }>; // where each can that's been put down is (metres)
+  /** The sheet you took off the pallet, put down on the floor instead of the bed (metres). Still Game.inHand; stays there overnight. */
+  sheetAt?: { x: number; z: number } | null;
   /** First day only: the walk-round before the first cut. The clock waits until that cut starts. */
   tour?: { visited: ObjectId[]; cutStarted: boolean } | null;
   /** Today's finished sheets and the design each was (src/designs), oldest first: the day summary's "Made today". */

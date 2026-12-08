@@ -208,6 +208,8 @@ export class World3D {
   /** Extinguishers put down somewhere (not on a hook, not in your hands), and the one you're walking over to pick up. */
   private extMeshes = new Map<Hook, THREE.Group>();
   private pendingExt: Hook | null = null;
+  private pendingSheet = false;
+  private sheetMesh: THREE.Group | null = null;
   /** The fire whose start has been written in the day log (with where the extinguisher was). */
   private fireLogged = 0;
   private pendingCan: number | null = null;
@@ -395,7 +397,7 @@ export class World3D {
       showLog: () => this.hud.showLog(),
       notepad: open => { if (open) this.hud.open(); else this.hud.close(); },
       carry: () => {
-        if (this.w.carrying === 'extinguisher' || this.g.heldCan) { this.hudPutDown(); return true; }
+        if (this.w.carrying === 'extinguisher' || this.w.carrying === 'sheet' || this.g.heldCan) { this.hudPutDown(); return true; }
         // what's at hand to pick up (or put back): the label that says so
         const b = Array.from(this.hud.labels.querySelectorAll<HTMLButtonElement>('button')).find(x => /^(Pick up|Grab|Put)/.test(x.textContent ?? ''));
         if (!b) return false;
@@ -653,6 +655,12 @@ export class World3D {
       this.player.hop();
       this.walkToPoint(spot.x, spot.z);
       this.pendingExt = ext;
+      return;
+    }
+    if (this.pickSheet(lx, ly) && this.w.sheetAt) {
+      this.player.hop();
+      this.walkToPoint(this.w.sheetAt.x, this.w.sheetAt.z);
+      this.pendingSheet = true;
       return;
     }
     const can = this.pickCan(lx, ly);
@@ -946,7 +954,7 @@ export class World3D {
     this.trail = new Trail(this.scene);
     this.gratitude = new Gratitude(this.scene, this.tier.detail.textures);
     this.trailPath = null; this.guideFor = null;
-    this.canMeshes.clear(); this.extMeshes.clear(); // (the old ones went with the old scene)
+    this.canMeshes.clear(); this.extMeshes.clear(); this.sheetMesh = null; // (the old ones went with the old scene)
     this.labelSig = '';
   }
 
@@ -1403,7 +1411,7 @@ export class World3D {
     const g = this.g, w = this.w;
     // the robot arm (CONFIG.robotArm): it waits while you've a sheet in your hands or anything's on the bed, and when
     // it's let go of the sheet and clamped it, the job is on the bed like any other
-    g.armHold = w.bed !== 'empty' || w.carrying === 'sheet' || canOnBed(w.people);
+    g.armHold = w.bed !== 'empty' || w.carrying === 'sheet' || !!w.sheetAt || canOnBed(w.people);
     if (g.current?.status === 'cutting' && w.bed === 'empty' && !g.armLoading && g.machine !== 'loading') {
       w.bed = 'running'; w.bedJobId = g.current.id; w.clamps = CONFIG.chore.clamp.clamps;
       if (w.tour && !w.tour.cutStarted) { w.tour.cutStarted = true; this.save(); }
@@ -1557,6 +1565,16 @@ export class World3D {
         if (act) this.doAction(act);
       }
     }
+    if (!frozen && this.pendingSheet) {
+      const spot = this.w.sheetAt;
+      if (!spot) this.pendingSheet = false;
+      else if (Math.hypot(spot.x - this.pos.x, spot.z - this.pos.z) <= WORLD.interactRange + 0.2) {
+        const act = this.sheetActions()[0];
+        this.pendingSheet = false;
+        this.stopWalking();
+        if (act) this.doAction(act);
+      }
+    }
     if (!frozen && this.pendingCan !== null) {
       const spot = this.w.canSpots?.[this.pendingCan];
       if (!spot) this.pendingCan = null;
@@ -1605,7 +1623,7 @@ export class World3D {
     return { x: dx / d * s, z: dz / d * s };
   }
 
-  private stopWalking() { this.path = null; this.pending = null; this.pendingCan = null; this.pendingExt = null; this.pendingMorning = null; }
+  private stopWalking() { this.path = null; this.pending = null; this.pendingCan = null; this.pendingExt = null; this.pendingSheet = false; this.pendingMorning = null; }
 
   /** Beside a morning can (pick it up, a few at a time) or the refund bag (in they go; a full bag's the deposit back). */
   private morningArrive() {
@@ -1764,6 +1782,10 @@ export class World3D {
       const p = extPlace(g, w, h);
       if (p.at !== 'down' || Math.hypot(p.x - this.pos.x, p.z - this.pos.z) > WORLD.interactRange + 0.2) continue;
       entries.push({ id: `ext-${h}`, anchor: new THREE.Vector3(p.x, 0.85, p.z), acts: this.extActions(h), status: 'Extinguisher' });
+    }
+    // the sheet on the floor within reach
+    if (live && w.sheetAt && Math.hypot(w.sheetAt.x - this.pos.x, w.sheetAt.z - this.pos.z) <= WORLD.interactRange + 0.2) {
+      entries.push({ id: 'floor-sheet', anchor: new THREE.Vector3(w.sheetAt.x, 0.55, w.sheetAt.z), acts: this.sheetActions(), status: 'Sheet' });
     }
     // cans on the floor within reach
     for (const c of live ? g.cans : []) {
@@ -2062,9 +2084,11 @@ export class World3D {
     this.player.setCan(held ? (held.fill > 0 ? 'full' : 'empty') : null);
     this.updateCans();
     this.updateExts();
+    this.updateSheet();
     this.logFireStart();
     this.hud.setCanChip(g.phase !== 'day' ? null : w.carrying === 'extinguisher' ? 'Put the extinguisher down'
-      : held ? (held.fill > 0 ? 'Put the beer down' : 'Put the empty down') : null);
+      : w.carrying === 'sheet' ? 'Put the sheet down'
+      : held ? (held.fill > 0 ? 'Put the beer down' : 'Put the empty down') : null, w.carrying === 'sheet' ? 'sheet' : 'can');
     this.player.setVisible(w.toiletUntil === null && !this.knockoff.inScene && !this.title);
     this.player.update(dt, this.pos.x, this.pos.z, this.vel.x, this.vel.z);
   }
@@ -2209,6 +2233,7 @@ export class World3D {
   /** The can chip, or X on a pad: put down what's in your hands where you stand. */
   private hudPutDown() {
     if (this.w.carrying === 'extinguisher') { this.putExtDown(); this.player.hop(); logEvent(this.w, 'Put the extinguisher down'); this.save(); return; }
+    if (this.w.carrying === 'sheet') { this.putSheetDown(); this.player.hop(); logEvent(this.w, 'Put the sheet down'); this.save(); return; }
     if (this.g.heldCan) { this.putCanDown(); this.player.hop(); logEvent(this.w, 'Put the can down'); this.save(); }
   }
 
@@ -2242,6 +2267,47 @@ export class World3D {
     if (w.carrying !== 'extinguisher' || !w.extinguisherFrom) return;
     (w.extAt ??= {})[w.extinguisherFrom] = this.dropAt(this.pos.x + w.fx * 0.35, this.pos.z + w.fy * 0.35, WORLD.dropRadius.extinguisher);
     w.carrying = null; w.extinguisherFrom = null;
+  }
+
+  // ---------- the sheet, put down anywhere ----------
+
+  /** The sheet in your hands goes down on the floor a little in front of you (still the one taken off the pallet). */
+  private putSheetDown() {
+    const w = this.w;
+    if (w.carrying !== 'sheet') return;
+    w.sheetAt = this.dropAt(this.pos.x + w.fx * 0.5, this.pos.z + w.fy * 0.5, WORLD.dropRadius.sheet);
+    w.carrying = null;
+  }
+
+  /** Pick the sheet back up off the floor, if your hands are free (a can in them goes down first). */
+  private sheetActions(): Action[] {
+    const w = this.w;
+    if (!w.sheetAt || w.carrying !== null || !this.g.canAct) return [];
+    return [{ label: 'Pick up the sheet', twoHands: true, done: 'Picked the sheet back up', run: () => {
+      if (!w.sheetAt || w.carrying !== null) return "Can't pick it up";
+      w.sheetAt = null; w.carrying = 'sheet';
+    } }];
+  }
+
+  private updateSheet() {
+    const at = this.w.sheetAt;
+    if (!at) { if (this.sheetMesh) { removeAndDispose(this.sheetMesh); this.sheetMesh = null; } return; }
+    if (!this.sheetMesh) {
+      const m = new THREE.Group();
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.6), new THREE.MeshToonMaterial({ color: 0xc9a56a, gradientMap: toonRamp() })); board.position.y = 0.03; board.castShadow = true;
+      const hitbox = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.8), new THREE.MeshBasicMaterial({ visible: false })); hitbox.position.y = 0.2;
+      m.add(board, hitbox);
+      m.userData.isSheet = true;
+      this.scene.add(m);
+      this.sheetMesh = m;
+    }
+    this.sheetMesh.position.set(at.x, 0, at.z);
+  }
+
+  private pickSheet(lx: number, ly: number): boolean {
+    if (!this.sheetMesh) return false;
+    this.raycaster.setFromCamera(this.ndc(lx, ly), this.camera);
+    return this.raycaster.intersectObject(this.sheetMesh, true).length > 0;
   }
 
   // updatePointers asks for the nearest extinguisher every frame of a fire; the answer only moves when you do

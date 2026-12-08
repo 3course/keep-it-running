@@ -253,3 +253,24 @@ describe('older saves', () => {
     assert.equal(back.game.rare.outcome, 'passed');
   });
 });
+
+describe('a sheet put down on the floor', () => {
+  const C = WORLD.cell, FLOOR = { x: (START_TILE.x + 0.5) * C, z: (START_TILE.y + 0.5) * C };
+  const roundTrip = (inHand, spot) => {
+    const { g, w } = midGame();
+    g.inHand = inHand ? g.nextUp()?.id ?? g.queued[0]?.id ?? null : null;
+    if (inHand) assert.notEqual(g.inHand, null, 'a job to hold');
+    w.carrying = null; w.bed = 'empty'; w.sheetAt = spot;
+    const back = parseSave(saveText(g, w));
+    assert.ok(back, 'loads');
+    return back.world;
+  };
+  it('on reachable floor with the sheet in hand: kept where it is', () => {
+    assert.deepEqual(roundTrip(true, FLOOR).sheetAt, FLOOR);
+  });
+  it('junk, in a wall, or no sheet in hand any more: gone (and a held one lands on the bed)', () => {
+    for (const spot of [{ x: 'a', z: 1 }, { x: 1, z: Infinity }, { x: -50, z: 3 }, 'x', 5]) assert.equal(roundTrip(true, spot).sheetAt, null);
+    assert.equal(roundTrip(true, { x: -50, z: 3 }).bed, 'placed');
+    assert.equal(roundTrip(false, FLOOR).sheetAt, null);
+  });
+});

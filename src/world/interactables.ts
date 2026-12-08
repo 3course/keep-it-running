@@ -177,6 +177,7 @@ function baseActions(id: ObjectId, g: Game, w: WorldState): Action[] {
       }
       if (!empty || w.bed !== 'empty' || g.machineDown || !g.queued.length) return [];
       if (g.upgrades.has('robotArm')) return []; // the arm takes its own sheets
+      if (w.sheetAt) return []; // the sheet's already off the pallet: it's on the floor
       const next = g.nextUp();
       if (next) return [{ label: `Grab sheet (${next.material})`, twoHands: true, done: `Grabbed a sheet of ${next.material}`, run: () => { if (g.takeSheet()) w.carrying = 'sheet'; else return 'None left'; } }];
       // the work's there but the ply isn't
